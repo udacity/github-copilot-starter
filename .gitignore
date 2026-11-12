@@ -10,3 +10,10 @@ Thumbs.db
 .idea/
 *.sublime-*
 *.code-workspace
+
+# Node.js and Playwright
+node_modules/
+.next/
+out/
+playwright-report/
+test-results/
