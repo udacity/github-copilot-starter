@@ -156,8 +156,46 @@ test('immediately highlights a conflicting entry', async ({ page }) => {
   await expect(cells.nth(target)).toHaveCSS('background-color', 'rgb(255, 224, 224)');
 });
 
-test('saves a qualifying solve time and keeps it after reload', async ({ page }) => {
+test('Check highlights an incorrect entry that does not conflict with its row, column, or box', async ({ page }) => {
   await openGame(page);
+  const board = await readBoard(page);
+  const solution = board.map((row) => row.slice());
+  expect(solveBoard(solution)).toBe(true);
+
+  let target = null;
+  let wrongNumber = null;
+  for (let row = 0; row < 9 && target === null; row++) {
+    for (let col = 0; col < 9 && target === null; col++) {
+      if (board[row][col] !== 0) continue;
+      for (let number = 1; number <= 9; number++) {
+        const boxRow = row - row % 3;
+        const boxCol = col - col % 3;
+        const conflicts = board[row].includes(number) ||
+          board.some((line) => line[col] === number) ||
+          board.slice(boxRow, boxRow + 3).some((line) =>
+            line.slice(boxCol, boxCol + 3).includes(number)
+          );
+        if (!conflicts && number !== solution[row][col]) {
+          target = row * 9 + col;
+          wrongNumber = number;
+          break;
+        }
+      }
+    }
+  }
+
+  expect(target).not.toBeNull();
+  const cells = page.locator('.sudoku-cell');
+  await cells.nth(target).fill(String(wrongNumber));
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Some entries are incorrect');
+  await expect(cells.nth(target)).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('saves solve time and hint count and keeps them after reload', async ({ page }) => {
+  await openGame(page);
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.locator('.hint-count')).toHaveText('Hints used: 1');
   await completePuzzle(page);
   await expect(page.getByRole('status')).toHaveText('Congratulations! You solved the puzzle!');
   await expect(page.getByLabel('New Top 10 time! Enter your name:')).toBeVisible();
@@ -165,9 +203,23 @@ test('saves a qualifying solve time and keeps it after reload', async ({ page })
   await page.getByRole('button', { name: 'Save score' }).click();
 
   await expect(page.locator('.score-notice')).toHaveText('Your score was added to the Top 10.');
-  await expect(page.locator('.leaderboard-list')).toContainText('Puzzle Pro');
+  await expect(page.locator('.leaderboard-list')).toContainText('1 hint');
+  const savedScore = await page.evaluate(() => JSON.parse(localStorage.getItem('sudoku-top10-v1')).Medium[0]);
+  expect(savedScore).toMatchObject({ name: 'Puzzle Pro', hints: 1 });
   await page.reload();
   await expect(page.locator('.leaderboard-list')).toContainText('Puzzle Pro');
+  await expect(page.locator('.leaderboard-list')).toContainText('1 hint');
+});
+
+test('dark mode persists after reload', async ({ page }) => {
+  await openGame(page);
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
+  await expect(page.locator('.game-panel')).toHaveCSS('background-color', 'rgba(25, 36, 54, 0.96)');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
 });
 
 test('keeps only the ten fastest scores per difficulty', async ({ page }) => {
@@ -185,6 +237,7 @@ test('keeps only the ten fastest scores per difficulty', async ({ page }) => {
   }, { storageKey: key, value: seededScores });
 
   await openGame(page);
+  await expect(page.locator('.leaderboard-list li').first()).toContainText('0 hints');
   await completePuzzle(page);
   await page.getByLabel('New Top 10 time! Enter your name:').fill('Fast Player');
   await page.getByRole('button', { name: 'Save score' }).click();

@@ -26,6 +26,10 @@ select {
     font: inherit;
 }
 
+button {
+    cursor: pointer;
+}
+
 .game {
     width: min(100%, 560px);
     margin: 0 auto;
@@ -34,6 +38,37 @@ select {
 .game-header {
     margin-bottom: 24px;
     text-align: center;
+}
+
+.theme-button,
+.secondary-button {
+    min-height: 38px;
+    padding: 0 13px;
+    border: 1px solid #d6deea;
+    border-radius: 9px;
+    background: #fff;
+    color: #315a9e;
+    font-weight: 700;
+}
+
+.theme-button {
+    margin-top: 14px;
+}
+
+.theme-button:hover,
+.secondary-button:hover:not(:disabled) {
+    background: #edf3ff;
+}
+
+.theme-button:focus-visible,
+.secondary-button:focus-visible {
+    outline: 3px solid #76a3f7;
+    outline-offset: 2px;
+}
+
+.secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
 }
 
 .eyebrow {
@@ -227,6 +262,19 @@ h1 {
     margin-top: 16px;
 }
 
+.game-actions {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+.hint-count {
+    margin: 0;
+    color: #78859b;
+    font-size: 12px;
+    text-align: right;
+}
+
 .message {
     min-height: 20px;
     margin: 0;
@@ -362,7 +410,7 @@ h1 {
 
 .leaderboard-list li {
     display: grid;
-    grid-template-columns: 30px 1fr auto;
+    grid-template-columns: 30px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 10px;
     min-height: 40px;
@@ -393,6 +441,150 @@ h1 {
     color: #315a9e;
     font-variant-numeric: tabular-nums;
     font-weight: 800;
+}
+
+.leaderboard-hints {
+    min-width: 48px;
+    color: #78859b;
+    font-size: 11px;
+    text-align: right;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    color: #e4ebf7;
+    background: #101725;
+}
+
+:root[data-theme="dark"] body {
+    background:
+        radial-gradient(ellipse at 50% 0, rgba(42, 63, 101, 0.42), transparent 55%),
+        #101725;
+}
+
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] .leaderboard-heading h2 {
+    color: #f0f4fc;
+}
+
+:root[data-theme="dark"] .eyebrow {
+    color: #9ab8ef;
+}
+
+:root[data-theme="dark"] .subtitle,
+:root[data-theme="dark"] .difficulty-control,
+:root[data-theme="dark"] .message,
+:root[data-theme="dark"] .completion-time,
+:root[data-theme="dark"] .score-notice {
+    color: #aab8cf;
+}
+
+:root[data-theme="dark"] .game-panel,
+:root[data-theme="dark"] .leaderboard {
+    border-color: #2c394e;
+    background: rgba(25, 36, 54, 0.96);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+}
+
+:root[data-theme="dark"] .difficulty-control select,
+:root[data-theme="dark"] .theme-button,
+:root[data-theme="dark"] .secondary-button,
+:root[data-theme="dark"] .score-entry-controls input {
+    border-color: #46546b;
+    background: #202d42;
+    color: #e4ebf7;
+}
+
+:root[data-theme="dark"] .theme-button:hover,
+:root[data-theme="dark"] .secondary-button:hover:not(:disabled) {
+    background: #2a3c58;
+}
+
+:root[data-theme="dark"] .clue-count,
+:root[data-theme="dark"] .leaderboard-caption,
+:root[data-theme="dark"] .leaderboard-empty,
+:root[data-theme="dark"] .hint-count,
+:root[data-theme="dark"] .leaderboard-hints {
+    color: #9aa9c0;
+}
+
+:root[data-theme="dark"] .timer,
+:root[data-theme="dark"] .leaderboard-time {
+    color: #a8c4f4;
+}
+
+:root[data-theme="dark"] #sudoku-board {
+    border-color: #91a1bb;
+    background: #182337;
+}
+
+:root[data-theme="dark"] .sudoku-cell {
+    border-color: #39475d;
+    color: #b7d0ff;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n + 1) .sudoku-cell:nth-child(-n + 3) {
+    --box-color: #202f48;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n + 1) .sudoku-cell:nth-child(n + 4):nth-child(-n + 6) {
+    --box-color: #203b38;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n + 1) .sudoku-cell:nth-child(n + 7) {
+    --box-color: #453b2f;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n + 2) .sudoku-cell:nth-child(-n + 3) {
+    --box-color: #382f4a;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n + 2) .sudoku-cell:nth-child(n + 4):nth-child(-n + 6) {
+    --box-color: #253e46;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n + 2) .sudoku-cell:nth-child(n + 7) {
+    --box-color: #493239;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n) .sudoku-cell:nth-child(-n + 3) {
+    --box-color: #383d2e;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n) .sudoku-cell:nth-child(n + 4):nth-child(-n + 6) {
+    --box-color: #48362e;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n) .sudoku-cell:nth-child(n + 7) {
+    --box-color: #29364a;
+}
+
+:root[data-theme="dark"] #sudoku-board .sudoku-cell:focus {
+    background: #304568;
+}
+
+:root[data-theme="dark"] .sudoku-cell.prefilled {
+    color: #ecf1fa;
+}
+
+:root[data-theme="dark"] .sudoku-row:nth-child(3n) .sudoku-cell,
+:root[data-theme="dark"] .sudoku-cell:nth-child(3n) {
+    border-color: #91a1bb;
+}
+
+:root[data-theme="dark"] .score-entry {
+    border-color: #34445d;
+    background: #202d42;
+    color: #d7e0ef;
+}
+
+:root[data-theme="dark"] .leaderboard-list li {
+    border-color: #2c394e;
+    color: #d7e0ef;
+}
+
+:root[data-theme="dark"] .leaderboard-rank {
+    color: #9aa9c0;
 }
 
 @media (max-width: 420px) {

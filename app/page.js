@@ -5,6 +5,7 @@ import { createEmptyBoard, createPuzzle, DIFFICULTIES, findConflicts } from '../
 
 const SCORE_STORAGE_KEY = 'sudoku-top10-v1';
 const SCORE_LIMIT = 10;
+const THEME_STORAGE_KEY = 'sudoku-theme-v1';
 
 function emptyScores() {
   return Object.fromEntries(Object.keys(DIFFICULTIES).map((level) => [level, []]));
@@ -32,13 +33,18 @@ function parseScores(rawScores) {
       typeof record.name !== 'string' ||
       !record.name.trim() ||
       !Number.isInteger(record.timeSeconds) ||
-      record.timeSeconds < 0
+      record.timeSeconds < 0 ||
+      (record.hints !== undefined && (!Number.isInteger(record.hints) || record.hints < 0))
     )) {
       throw new Error(`Saved ${level.toLowerCase()} leaderboard data is invalid.`);
     }
 
     scores[level] = records
-      .map((record) => ({ name: record.name.trim().slice(0, 20), timeSeconds: record.timeSeconds }))
+      .map((record) => ({
+        name: record.name.trim().slice(0, 20),
+        timeSeconds: record.timeSeconds,
+        hints: record.hints ?? 0
+      }))
       .sort((a, b) => a.timeSeconds - b.timeSeconds)
       .slice(0, SCORE_LIMIT);
   }
@@ -100,6 +106,8 @@ export default function SudokuGame() {
   const [message, setMessage] = useState('');
   const [completed, setCompleted] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [hintCount, setHintCount] = useState(0);
+  const [checkedErrors, setCheckedErrors] = useState(new Set());
   const [scores, setScores] = useState(emptyScores);
   const [scoresReady, setScoresReady] = useState(false);
   const [scoresError, setScoresError] = useState('');
@@ -107,8 +115,11 @@ export default function SudokuGame() {
   const [playerName, setPlayerName] = useState('');
   const [nameError, setNameError] = useState('');
   const [scoreNotice, setScoreNotice] = useState('');
+  const [isDark, setIsDark] = useState(false);
+  const [themeError, setThemeError] = useState('');
   const startedAt = useRef(null);
   const conflicts = findConflicts(board);
+  const incorrectCells = new Set([...conflicts, ...checkedErrors]);
 
   function startGame(nextDifficulty = difficulty) {
     const game = createPuzzle(DIFFICULTIES[nextDifficulty]);
@@ -120,18 +131,21 @@ export default function SudokuGame() {
     setMessage('');
     setCompleted(false);
     setElapsedSeconds(0);
+    setHintCount(0);
+    setCheckedErrors(new Set());
     setPendingScore(null);
     setPlayerName('');
     setNameError('');
     setScoreNotice('');
   }
 
-  function handleCellChange(row, col, value) {
+  function handleCellChange(row, col, value, hintsUsed = hintCount) {
     if (completed) return;
 
     const nextBoard = board.map((line) => line.slice());
     nextBoard[row][col] = value;
     setBoard(nextBoard);
+    setCheckedErrors(new Set());
 
     const nextConflicts = findConflicts(nextBoard);
     if (nextConflicts.size > 0) {
@@ -155,7 +169,7 @@ export default function SudokuGame() {
       const levelScores = scores[difficulty];
       if (scoresReady && !scoresError &&
           (levelScores.length < SCORE_LIMIT || timeSeconds < levelScores[SCORE_LIMIT - 1].timeSeconds)) {
-        setPendingScore({ difficulty, timeSeconds });
+        setPendingScore({ difficulty, timeSeconds, hints: hintsUsed });
       } else {
         setPendingScore(null);
         setScoreNotice(scoresError
@@ -166,12 +180,15 @@ export default function SudokuGame() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Generate a random puzzle after hydration to keep server and client markup consistent.
     startGame('Medium');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- The initial puzzle is intentionally created only once.
   }, []);
 
   useEffect(() => {
     try {
       const savedScores = window.localStorage.getItem(SCORE_STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate persisted scores after the client mounts.
       if (savedScores) setScores(parseScores(savedScores));
     } catch (error) {
       setScoresError(error instanceof Error
@@ -179,6 +196,20 @@ export default function SudokuGame() {
         : 'The saved leaderboard could not be loaded.');
     } finally {
       setScoresReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark') {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize the initial theme with the persisted browser preference.
+        setIsDark(true);
+        document.documentElement.dataset.theme = 'dark';
+      }
+    } catch (error) {
+      setThemeError(error instanceof Error
+        ? `The theme preference could not be loaded: ${error.message}`
+        : 'The theme preference could not be loaded.');
     }
   }, []);
 
@@ -205,7 +236,7 @@ export default function SudokuGame() {
       ...scores,
       [pendingScore.difficulty]: [
         ...scores[pendingScore.difficulty],
-        { name, timeSeconds: pendingScore.timeSeconds }
+        { name, timeSeconds: pendingScore.timeSeconds, hints: pendingScore.hints }
       ].sort((a, b) => a.timeSeconds - b.timeSeconds).slice(0, SCORE_LIMIT)
     };
 
@@ -224,9 +255,52 @@ export default function SudokuGame() {
     }
   }
 
+  function giveHint() {
+    if (!solution || completed) return;
+
+    for (let row = 0; row < board.length; row++) {
+      const col = board[row].indexOf(0);
+      if (col !== -1) {
+        const nextHintCount = hintCount + 1;
+        setHintCount(nextHintCount);
+        handleCellChange(row, col, solution[row][col], nextHintCount);
+        return;
+      }
+    }
+  }
+
+  function checkEntries() {
+    if (!solution || completed) return;
+
+    const errors = new Set();
+    board.forEach((row, rowIndex) => row.forEach((value, colIndex) => {
+      if (value !== 0 && value !== solution[rowIndex][colIndex]) {
+        errors.add(`${rowIndex}-${colIndex}`);
+      }
+    }));
+    setCheckedErrors(errors);
+    setMessage(errors.size
+      ? 'Some entries are incorrect. Check the highlighted cells.'
+      : 'All filled entries are correct.');
+  }
+
+  function toggleTheme() {
+    const nextTheme = isDark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = nextTheme;
+    setIsDark(nextTheme === 'dark');
+    setThemeError('');
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch (error) {
+      setThemeError(error instanceof Error
+        ? `Theme changed, but the preference could not be saved: ${error.message}`
+        : 'Theme changed, but the preference could not be saved.');
+    }
+  }
+
   const statusClass = completed
     ? 'message success'
-    : conflicts.size
+    : conflicts.size || checkedErrors.size
       ? 'message error'
       : 'message';
 
@@ -236,6 +310,9 @@ export default function SudokuGame() {
         <p className="eyebrow">NUMBER LOGIC</p>
         <h1>Sudoku</h1>
         <p className="subtitle">Fill every row, column, and 3 × 3 box with numbers 1–9.</p>
+        <button type="button" className="theme-button" onClick={toggleTheme}>
+          Switch to {isDark ? 'light' : 'dark'} mode
+        </button>
       </header>
       <section className="game-panel" aria-label="Sudoku game">
         <div className="game-toolbar">
@@ -259,7 +336,7 @@ export default function SudokuGame() {
         <SudokuBoard
           board={board}
           initialBoard={initialBoard}
-          conflicts={conflicts}
+          conflicts={incorrectCells}
           completed={completed}
           onCellChange={handleCellChange}
         />
@@ -267,10 +344,24 @@ export default function SudokuGame() {
           <p id="message" className={statusClass} role="status" aria-live="polite">
             {message}
           </p>
-          <button type="button" className="new-game-button" onClick={() => startGame()}>
-            New game
-          </button>
+          <div className="game-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={giveHint}
+              disabled={completed || board.every((row) => row.every((cell) => cell !== 0))}
+            >
+              Hint
+            </button>
+            <button type="button" className="secondary-button" onClick={checkEntries} disabled={completed}>
+              Check
+            </button>
+            <button type="button" className="new-game-button" onClick={() => startGame()}>
+              New game
+            </button>
+          </div>
         </div>
+        <p className="hint-count" aria-live="polite">Hints used: {hintCount}</p>
         {completed && (
           <p className="completion-time">Solved in {formatTime(elapsedSeconds)}.</p>
         )}
@@ -296,6 +387,7 @@ export default function SudokuGame() {
         )}
         {scoreNotice && <p className="score-notice" role="status">{scoreNotice}</p>}
         {scoresError && <p className="message error" role="alert">{scoresError}</p>}
+        {themeError && <p className="message error" role="alert">{themeError}</p>}
       </section>
       <section className="leaderboard" aria-labelledby="leaderboard-title" data-ready={scoresReady}>
         <div className="leaderboard-heading">
@@ -315,6 +407,7 @@ export default function SudokuGame() {
               <li key={`${score.name}-${score.timeSeconds}-${index}`}>
                 <span className="leaderboard-rank">{index + 1}</span>
                 <span className="leaderboard-name">{score.name}</span>
+                <span className="leaderboard-hints">{score.hints} {score.hints === 1 ? 'hint' : 'hints'}</span>
                 <time className="leaderboard-time">{formatTime(score.timeSeconds)}</time>
               </li>
             ))}
